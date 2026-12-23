@@ -1,0 +1,56 @@
+om-report-hub  v1.1
+build-date: 2026-12-11
+source: v1.1 补丁：annotate 跳过非 HTML 文件（原先对 xlsx 调 read_text 报 UnicodeDecodeError）；档案块「归属」对参考文档显示「参考文档」而非「阶段 9」。
+        v1.1 支持 xlsx 类报告（新增 kind=toc-proposal）；断链改为按文件系统判断，未登记仍只扫 html（2026-12-11）。
+        v1.0 新建。起因：DEMO 项目 5 份 HTML 报告散落、无统一版本头、旧报告与新结论并存无法辨别。
+
+定位：报告登记与总览索引（横切技能，不占撰写阶段）。
+      只做「登记 → 注入版本头 → 渲染索引 → 校验」，不产出报告内容、不改报告结论。
+
+工作流（5 个子命令）:
+  init     建 om-project/reports.json（新项目开工，由 om-source-audit 第 0 步调用）
+  add      登记或迭代（同 kind 覆盖，版本自增；--change 追加修订记录）
+  annotate 按清单给每个 HTML 注入 meta + 「报告档案」块（幂等，marker 包裹）
+  build    交叉校验 + 渲染 index.html
+  check    只校验不改文件
+
+校验三类差异（必须显形）:
+  断链   清单有、文件无 → 红色
+  未登记 文件在、清单无 → 黄色
+  多版本 同 kind 多份 → 日期最新判现行，其余灰显
+
+硬规则:
+- 文件名不带版本与日期；版本只在文件内与清单里
+- 同一 kind 永远只有一个文件；改内容就地改，版本 +0.1
+- 旧版全文不保留，只留修订记录摘要；交付节点才另存 _snapshot/
+- 报告档案块由脚本生成，手改会被下次 annotate 覆盖
+
+脚本（1 个）:
+  scripts/report_hub.py   init / add / annotate / build / check
+
+参考（1 个）:
+  references/report-spec.md   命名、清单字段、注入块、修订记录写法、快照规则
+
+模板:
+  由 om-source-audit 项目包提供：templates/om-project/reports.json
+  本技能不另存副本，避免两处清单结构漂移
+
+与其它技能的关系:
+  om-source-audit          新项目第 0 步调 init；出基础信息报告后调 add
+  om-plan-writer           出撰写建议 HTML 后调 add
+  om-toc-proposal          出目录提案 xlsx 后调 add（kind=toc-proposal）
+  manual-review-checker    出审校报告后调 add
+  om-draft-writer          不涉及（出 pptx）
+  om-index-marker          不涉及（出 PDF）
+
+验收判据:
+1. --help 输出五个子命令
+2. 连跑两次 annotate，omr:start 块数量仍为 1
+3. build 后 KPI「已登记」= reports.json 的 reports 长度
+4. 改错 path → build 在待处理区列出断链
+5. 放一个未登记 HTML → build 列出未登记
+6. 索引链接一律 target=_blank，不用 iframe
+
+已知限制:
+- 版本比较按 v主.次 + 日期，不认 v2.10 > v2.9 之外的复杂写法
+- 只扫项目根目录的 *.html，不含子目录（快照目录 _snapshot 因此不会进索引）
